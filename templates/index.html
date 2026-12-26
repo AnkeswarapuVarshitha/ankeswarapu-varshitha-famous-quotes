@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Famous Quotes — 100 Timeless Quotes</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("famous-quotes-theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <div class="brand">
+        <h1>Famous Quotes</h1>
+        <p class="subtitle">Curated wisdom from {{ total_quotes }} well-known quotes</p>
+      </div>
+      <div class="header-actions">
+        <button
+          id="favorites-view-btn"
+          class="btn btn-ghost"
+          type="button"
+          aria-pressed="false"
+        >
+          <span class="heart-icon" aria-hidden="true">&#9829;</span>
+          <span>Favorites</span>
+          <span id="favorites-count" class="count-badge">0</span>
+        </button>
+        <button
+          id="theme-toggle"
+          class="btn btn-ghost icon-btn"
+          type="button"
+          aria-label="Toggle dark mode"
+          title="Toggle light/dark theme"
+        >
+          <span id="theme-icon" aria-hidden="true">&#9790;</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="featured-section" aria-label="Featured quote">
+        <article
+          id="quote-card"
+          class="quote-card"
+          aria-live="polite"
+          data-quote-id="{{ initial_quote.id if initial_quote else '' }}"
+        >
+          <div class="quote-card-top">
+            <span id="quote-number" class="quote-number">
+              {% if initial_quote %}#{{ initial_quote.id }} of {{ total_quotes }}{% endif %}
+            </span>
+            <span id="pool-badge" class="pool-badge">All {{ total_quotes }} quotes</span>
+          </div>
+
+          <blockquote id="quote-text" class="quote-text">
+            {% if initial_quote %}{{ initial_quote.text }}{% else %}No quotes loaded.{% endif %}
+          </blockquote>
+
+          <div class="quote-meta">
+            <button
+              id="quote-author"
+              class="quote-author"
+              type="button"
+              title="Search quotes by this author"
+            >
+              {% if initial_quote %}&mdash; {{ initial_quote.author }}{% endif %}
+            </button>
+            <div id="quote-categories" class="tag-list">
+              {% if initial_quote %}
+                {% for cat in initial_quote.categories %}
+                  <button class="tag" type="button" data-category="{{ cat }}">{{ cat|capitalize }}</button>
+                {% endfor %}
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="quote-actions">
+            <button id="random-btn" class="btn btn-primary" type="button">
+              New Random Quote
+            </button>
+            <button
+              id="favorite-btn"
+              class="btn btn-secondary"
+              type="button"
+              aria-pressed="false"
+            >
+              <span id="favorite-btn-icon" aria-hidden="true">&#9825;</span>
+              <span id="favorite-btn-label">Save</span>
+            </button>
+            <button id="copy-btn" class="btn btn-secondary" type="button">
+              Copy Quote
+            </button>
+          </div>
+
+          <p class="shortcut-hint">
+            Tip: Press <kbd>Space</kbd> or <kbd>R</kbd> for another random quote.
+          </p>
+        </article>
+        <p id="status-message" class="status-message" role="status" aria-live="polite" hidden></p>
+      </section>
+
+      <section class="controls-section" aria-label="Search and filter quotes">
+        <div class="search-row">
+          <div class="field search-field">
+            <label for="search-input">Search by author or quote text</label>
+            <input
+              id="search-input"
+              type="search"
+              list="author-options"
+              placeholder="e.g. Einstein, Maya Angelou, imagination..."
+              autocomplete="off"
+            >
+            <datalist id="author-options">
+              {% for author in authors %}
+                <option value="{{ author.name }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+
+          <div class="field category-field">
+            <label for="category-select">Category</label>
+            <select id="category-select">
+              <option value="">All categories ({{ total_quotes }})</option>
+              {% for cat in categories %}
+                <option value="{{ cat.name }}">{{ cat.name|capitalize }} ({{ cat.count }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="category-pills" role="group" aria-label="Filter by category">
+          <button class="pill is-active" type="button" data-category="" aria-pressed="true">
+            All <span class="pill-count">{{ total_quotes }}</span>
+          </button>
+          {% for cat in categories %}
+            <button class="pill" type="button" data-category="{{ cat.name }}" aria-pressed="false">
+              {{ cat.name|capitalize }} <span class="pill-count">{{ cat.count }}</span>
+            </button>
+          {% endfor %}
+        </div>
+
+        <div id="filter-summary" class="filter-summary" hidden>
+          <span id="filter-summary-text"></span>
+          <button id="clear-filters-btn" class="btn btn-link" type="button">Clear filters</button>
+        </div>
+      </section>
+
+      <section id="results-section" class="results-section" aria-label="Matching quotes" hidden>
+        <div class="results-header">
+          <h2 id="results-heading">Matching Quotes</h2>
+          <div class="results-header-actions">
+            <button id="clear-favorites-btn" class="btn btn-link btn-danger" type="button" hidden>
+              Clear all favorites
+            </button>
+          </div>
+        </div>
+        <div id="results-grid" class="results-grid"></div>
+        <div id="empty-state" class="empty-state" hidden>
+          <p id="empty-state-message">No quotes match your current filters.</p>
+          <button id="empty-reset-btn" class="btn btn-secondary" type="button">Show all quotes</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Plain HTML, CSS, vanilla JavaScript &amp; Python Flask.</p>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script id="initial-data" type="application/json">
+    {{ {"quote": initial_quote, "totalQuotes": total_quotes} | tojson }}
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
